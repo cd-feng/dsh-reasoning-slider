@@ -1,0 +1,20 @@
+# dsh-reasoning-slider — DSH bundle patch
+#
+# 把本插件的 Host 半侧挂进当前 profile 的配置树；Web 半侧由 package.json 的
+# dsh.client 声明，宿主按它自动组装浏览器 bundle，这里不用写。
+#
+# 安装与卸载请走 plugin_manager，不要手改 profile。
+- insert:
+    - id: dsh-reasoning-slider
+      name: dsh-reasoning-slider
+      # 可选：覆盖 llm-pi-ai 推理强度声明（不写就用零配置自动发现）。
+      # 支持的字段：auto / defaults / providers：
+      # config:
+      #   auto: true
+      #   defaults:
+      #     reasoning: medium
+      #   providers:
+      #     special-provider:
+      #       api: openai-responses
+      #       efforts:
+      #         high: reasoning_high

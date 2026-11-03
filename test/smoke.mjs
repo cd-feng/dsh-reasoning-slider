@@ -1,0 +1,219 @@
+/**
+ * dsh-reasoning-slider 冒烟测试
+ * ----------------------------------------------------------------------------
+ * 不启动 Harness、不接触真实 profile：只验证纯逻辑与包结构。
+ *
+ *   node test/smoke.mjs
+ */
+
+import assert from 'node:assert/strict'
+import { readFileSync, statSync } from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+import { buildReasoningOps } from '../reasoning-ops.js'
+
+const here = path.dirname(fileURLToPath(import.meta.url))
+const pkgRoot = path.resolve(here, '..')
+
+let passed = 0
+function test(label, fn) {
+  try {
+    fn()
+    passed += 1
+    console.log(`  ok  ${label}`)
+  } catch (error) {
+    console.error(`  FAIL  ${label}`)
+    console.error(error)
+    process.exitCode = 1
+  }
+}
+
+/* ── 1. reasoning-ops：增量语义 ─────────────────────────────────────────── */
+
+test('没有 providers 时返回空操作', () => {
+  assert.deepEqual(buildReasoningOps({}), [])
+  assert.deepEqual(buildReasoningOps({ providers: null }), [])
+})
+
+test('缺少 reasoningEfforts 的模型按协议默认值补齐', () => {
+  const ops = buildReasoningOps({
+    providers: {
+      meapi: {
+        api: 'openai-completions',
+        models: [{ id: 'gpt-x' }],
+      },
+    },
+  })
+  assert.equal(ops.length, 1)
+  assert.deepEqual(ops[0].path, ['providers', 'meapi', 'models'])
+  assert.deepEqual(ops[0].value[0].reasoningEfforts, {
+    low: 'low',
+    medium: 'medium',
+    high: 'high',
+    xhigh: 'xhigh',
+    max: 'max',
+  })
+})
+
+test('已有 reasoningEfforts 永不被覆盖（包括 false）', () => {
+  const ops = buildReasoningOps({
+    providers: {
+      meapi: {
+        api: 'openai-completions',
+        models: [
+          { id: 'a', reasoningEfforts: { low: 'low' } },
+          { id: 'b', reasoningEfforts: false },
+        ],
+      },
+    },
+  })
+  assert.deepEqual(ops, [])
+})
+
+test('provider 级 reasoning 默认值只在缺失时补', () => {
+  const config = { defaults: { reasoning: 'medium' } }
+  const missing = buildReasoningOps({
+    providers: { meapi: { api: 'openai-completions', models: [] } },
+  }, config)
+  assert.deepEqual(missing, [
+    { op: 'set', path: ['providers', 'meapi', 'reasoning'], value: 'medium' },
+  ])
+
+  const present = buildReasoningOps({
+    providers: { meapi: { api: 'openai-completions', reasoning: 'high', models: [] } },
+  }, config)
+  assert.deepEqual(present, [])
+})
+
+test('模型级 disabled 显式写 false', () => {
+  const ops = buildReasoningOps({
+    providers: {
+      meapi: {
+        api: 'openai-completions',
+        models: [{ id: 'plain' }],
+      },
+    },
+  }, { providers: { meapi: { models: { plain: { disabled: true } } } } })
+  assert.equal(ops.length, 1)
+  assert.equal(ops[0].value[0].reasoningEfforts, false)
+})
+
+test('provider disabled 时完全不碰', () => {
+  const ops = buildReasoningOps({
+    providers: { meapi: { api: 'openai-completions', models: [{ id: 'x' }] } },
+  }, { providers: { meapi: { disabled: true } } })
+  assert.deepEqual(ops, [])
+})
+
+test('modelOverrides 也按增量补齐', () => {
+  const ops = buildReasoningOps({
+    providers: {
+      meapi: {
+        api: 'openai-completions',
+        modelOverrides: { 'gpt-x': {} },
+      },
+    },
+  })
+  assert.equal(ops.length, 1)
+  assert.deepEqual(ops[0].path, [
+    'providers', 'meapi', 'modelOverrides', 'gpt-x', 'reasoningEfforts',
+  ])
+})
+
+test('auto:false 只处理显式列出的 provider', () => {
+  const current = {
+    providers: {
+      listed: { api: 'openai-completions', models: [{ id: 'a' }] },
+      ignored: { api: 'openai-completions', models: [{ id: 'b' }] },
+    },
+  }
+  const ops = buildReasoningOps(current, {
+    auto: false,
+    providers: { listed: {} },
+  })
+  assert.equal(ops.length, 1)
+  assert.deepEqual(ops[0].path, ['providers', 'listed', 'models'])
+})
+
+test('defaults/all/provider/model 四级映射按层级覆盖', () => {
+  const ops = buildReasoningOps({
+    providers: {
+      special: { api: 'openai-responses', models: [{ id: 'm' }] },
+    },
+  }, {
+    defaults: { efforts: { low: 'd-low' } },
+    providers: {
+      special: {
+        efforts: { medium: 'p-medium' },
+        models: { m: { efforts: { high: 'm-high' } } },
+      },
+    },
+  })
+  assert.deepEqual(ops[0].value[0].reasoningEfforts, {
+    low: 'd-low',
+    medium: 'p-medium',
+    high: 'm-high',
+    xhigh: 'xhigh',
+    max: 'max',
+  })
+})
+
+/* ── 2. 包结构 ──────────────────────────────────────────────────────────── */
+
+const manifest = JSON.parse(readFileSync(path.join(pkgRoot, 'package.json'), 'utf8'))
+const clientSource = readFileSync(path.join(pkgRoot, 'client.js'), 'utf8')
+const hostSource = readFileSync(path.join(pkgRoot, 'index.js'), 'utf8')
+
+test('manifest 声明了 bundle patch 与 web 客户端', () => {
+  assert.equal(manifest.name, 'dsh-reasoning-slider')
+  assert.equal(manifest.dsh.bundle.patch, './cordis.patch.yml')
+  assert.equal(manifest.dsh.client.platform, 'web')
+  assert.ok(statSync(path.join(pkgRoot, 'cordis.patch.yml')).isFile())
+  assert.deepEqual(manifest.dsh.client.inject, [
+    '@deepseek-ai/dsh-api-remotes',
+    '@deepseek-ai/dsh-api-session-controller',
+    '@deepseek-ai/dsh-client-runtime',
+    '@deepseek-ai/dsh-client-locale',
+    '@deepseek-ai/dsh-client-ui-conversation',
+    '@deepseek-ai/dsh-client-ui-model-selection',
+  ])
+})
+
+test('Host 半侧只依赖 settings，托管静态资源的代码不存在', () => {
+  assert.match(hostSource, /export const name = 'dsh-reasoning-slider'/)
+  assert.match(hostSource, /export const inject = \['settings'\]/)
+  assert.match(hostSource, /export function apply\(ctx, config = \{\}\)/)
+  assert.doesNotMatch(hostSource, /webServer/)
+  assert.doesNotMatch(hostSource, /createReadStream|statSync/)
+})
+
+test('client.js 身份与结构正确', () => {
+  assert.match(clientSource, /id:\s*"dsh-reasoning-slider"/)
+  assert.match(clientSource, /const STYLE_ID = "dsh-reasoning-slider-styles";/)
+  assert.match(clientSource, /const PLUGIN_ID = "dsh-reasoning-slider";/)
+  assert.match(clientSource, /const NS = "reasoning-slider";/)
+  assert.match(clientSource, /function ReasoningBar\(/)
+  assert.match(clientSource, /name: "conversation.input.model"/)
+  // 滑块交互与吸附提交。
+  assert.match(clientSource, /function EffortSlider\(/)
+  assert.match(clientSource, /const next = snap\(positionFor\(event\.clientX\)\);/)
+  assert.match(clientSource, /onCommit\(next\);/)
+})
+
+test('图标是合法 SVG 且不超过 256 KiB', () => {
+  const iconPath = path.join(pkgRoot, 'icon.svg')
+  const size = statSync(iconPath).size
+  assert.ok(size > 0 && size < 256 * 1024)
+  assert.match(readFileSync(iconPath, 'utf8'), /^<svg[^>]*viewBox="0 0 64 64"/)
+})
+
+test('locale 元数据齐备（中英）', () => {
+  for (const locale of ['zh', 'en']) {
+    const data = JSON.parse(readFileSync(path.join(pkgRoot, `locale/${locale}.json`), 'utf8'))
+    assert.ok(data.meta.title.length > 0)
+    assert.ok(data.meta.description.length > 0)
+  }
+})
+
+console.log(`\n${passed} 项断言通过${process.exitCode === 1 ? '（有失败）' : ''}`)
