@@ -201,6 +201,14 @@ test('client.js 身份与结构正确', () => {
   assert.match(clientSource, /onCommit\(next\);/)
 })
 
+test('模型弹层带完整悬浮菜单材质（填充 + 毛玻璃）', () => {
+  const rule = clientSource.match(/\.dsh-reasoning-model__popover\{[^}]*\}/)
+  assert.ok(rule !== null, '缺少 .dsh-reasoning-model__popover 规则')
+  // 只画半透明填充、不叠 backdrop-filter 会让下层内容透上来，与原生菜单不一致。
+  assert.match(rule[0], /background:var\(--dsw-specific-menu/)
+  assert.match(rule[0], /backdrop-filter:var\(--dsw-menu-backdrop-filter/)
+})
+
 test('图标是合法 SVG 且不超过 256 KiB', () => {
   const iconPath = path.join(pkgRoot, 'icon.svg')
   const size = statSync(iconPath).size

@@ -497,7 +497,14 @@ window.__ModuleLoader__.load({
 			hint: "Open the model menu to adjust reasoning effort",
 			error: "Unable to update effort: {message}"
 		};
-		/** Self-contained model-seat and reasoning-effort styles. */
+		/**
+		 * Self-contained model-seat and reasoning-effort styles.
+		 *
+		 * 弹层画的是 `--dsw-specific-menu`：这份填充本身是半透明的（暗色仅 45%），Harness
+		 * 原生菜单靠「填充 + backdrop-filter」一起构成悬浮表面材质。本插件此前只抄了填充、
+		 * 漏了毛玻璃，弹层就成了一块透明片——输入框、壁纸和背景标题会直接透上来，和模型
+		 * 列表、推理滑轨叠在一起。补上菜单材质后与原生菜单一致：背景被糊掉、前景可读。
+		 */
 		const STYLE_ID = "dsh-reasoning-slider-styles";
 		const PLUGIN_ID = "dsh-reasoning-slider";
 		const CSS = `
@@ -514,7 +521,7 @@ window.__ModuleLoader__.load({
 .dsh-reasoning-model[data-max='true'] .dsh-reasoning-model__effort{color:#9751e8}
 .dsh-reasoning-model__chevron{width:15px;height:15px;flex:none;color:var(--dsw-alias-label-tertiary,#838b98);transition:transform .14s ease}
 .dsh-reasoning-model__chevron[data-open='true']{transform:rotate(180deg)}
-.dsh-reasoning-model__popover{position:absolute;right:0;bottom:calc(100% + 9px);box-sizing:border-box;width:min(360px,calc(100vw - 24px));max-height:min(600px,calc(100vh - 96px));overflow:auto;padding:12px;border:1px solid var(--dsw-alias-border-l2,#d9dde4);border-radius:16px;background:var(--dsw-specific-menu,#fff);box-shadow:0 12px 30px rgb(20 28 42 / 14%),0 3px 10px rgb(20 28 42 / 8%);color:var(--dsw-alias-label-primary,#17191d)}
+.dsh-reasoning-model__popover{position:absolute;right:0;bottom:calc(100% + 9px);box-sizing:border-box;width:min(360px,calc(100vw - 24px));max-height:min(600px,calc(100vh - 96px));overflow:auto;padding:12px;border:1px solid var(--dsw-alias-border-l2,#d9dde4);border-radius:16px;background:var(--dsw-specific-menu,#fff);-webkit-backdrop-filter:var(--dsw-menu-backdrop-filter,blur(40px) saturate(150%));backdrop-filter:var(--dsw-menu-backdrop-filter,blur(40px) saturate(150%));box-shadow:0 12px 30px rgb(20 28 42 / 14%),0 3px 10px rgb(20 28 42 / 8%);color:var(--dsw-alias-label-primary,#17191d)}
 .dsh-reasoning-model__model-head{display:flex;min-width:0;align-items:baseline;justify-content:space-between;gap:14px;padding:0 4px 10px}
 .dsh-reasoning-model__section-label{color:var(--dsw-alias-label-primary,#17191d);font-size:11px;font-weight:600;white-space:nowrap}
 .dsh-reasoning-model__model-head-value{min-width:0;overflow:hidden;color:var(--dsw-alias-label-secondary,#5b6472);font-size:11px;text-overflow:ellipsis;white-space:nowrap}
