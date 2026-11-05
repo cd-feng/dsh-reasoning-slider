@@ -11,7 +11,7 @@ import { readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { buildReasoningOps } from '../reasoning-ops.js'
+import { buildReasoningOps, pickSettingsForm } from '../reasoning-ops.js'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const pkgRoot = path.resolve(here, '..')
@@ -159,7 +159,23 @@ test('defaults/all/provider/model 四级映射按层级覆盖', () => {
   })
 })
 
-/* ── 2. 包结构 ──────────────────────────────────────────────────────────── */
+/* ── 2. Settings 表单读取 ────────────────────────────────────────────────── */
+
+test('从 settings descriptors 取 llm-pi-ai 的表单值与 revision', () => {
+  const form = pickSettingsForm([
+    { ns: 'other', value: {}, revision: 1 },
+    { ns: 'llm-pi-ai', value: { providers: { meapi: { api: 'openai-completions' } } }, revision: 7 },
+  ], 'llm-pi-ai')
+  assert.deepEqual(form, {
+    value: { providers: { meapi: { api: 'openai-completions' } } },
+    revision: 7,
+  })
+  // settings 服务没有 get(ns)：entry 不在表单里时必须返回 undefined，由调用方重试。
+  assert.equal(pickSettingsForm([], 'llm-pi-ai'), undefined)
+  assert.equal(pickSettingsForm(undefined, 'llm-pi-ai'), undefined)
+})
+
+/* ── 3. 包结构 ──────────────────────────────────────────────────────────── */
 
 const manifest = JSON.parse(readFileSync(path.join(pkgRoot, 'package.json'), 'utf8'))
 const clientSource = readFileSync(path.join(pkgRoot, 'client.js'), 'utf8')
@@ -180,10 +196,17 @@ test('manifest 声明了 bundle patch 与 web 客户端', () => {
   ])
 })
 
-test('Host 半侧只依赖 settings，托管静态资源的代码不存在', () => {
+test('Host 半侧经 settings 表单读写，并监听正确的事件', () => {
   assert.match(hostSource, /export const name = 'dsh-reasoning-slider'/)
   assert.match(hostSource, /export const inject = \['settings'\]/)
   assert.match(hostSource, /export function apply\(ctx, config = \{\}\)/)
+  // settings 服务没有 get(ns)：旧实现调用 ctx.settings.get，整条同步从未跑起来。
+  assert.match(hostSource, /settings\.describe\(\)/)
+  assert.doesNotMatch(hostSource, /settings\.get\(/)
+  assert.match(hostSource, /settings\.mutate\(PI_AI_NAMESPACE, ops, form\.revision\)/)
+  // 真实事件是 settings/document-updated(ns, revision)，settings/updated 不会触发。
+  assert.match(hostSource, /ctx\.on\('settings\/document-updated'/)
+  assert.doesNotMatch(hostSource, /'settings\/updated'/)
   assert.doesNotMatch(hostSource, /webServer/)
   assert.doesNotMatch(hostSource, /createReadStream|statSync/)
 })
@@ -207,6 +230,16 @@ test('模型弹层带完整悬浮菜单材质（填充 + 毛玻璃）', () => {
   // 只画半透明填充、不叠 backdrop-filter 会让下层内容透上来，与原生菜单不一致。
   assert.match(rule[0], /background:var\(--dsw-specific-menu/)
   assert.match(rule[0], /backdrop-filter:var\(--dsw-menu-backdrop-filter/)
+})
+
+test('滑轨跟随明暗主题 token，不写死浅色', () => {
+  const rail = clientSource.match(/\.dsh-reasoning-slider__rail\{[^}]*\}/)
+  assert.ok(rail !== null, '缺少 .dsh-reasoning-slider__rail 规则')
+  // 暗色主题下写死 #e7e7e9 会变成一条亮白轨道；必须取主题的 idle 色。
+  assert.match(rail[0], /background:var\(--dsw-alias-state-idle-primary/)
+  const tick = clientSource.match(/\.dsh-reasoning-slider__tick\{[^}]*\}/)
+  assert.ok(tick !== null, '缺少 .dsh-reasoning-slider__tick 规则')
+  assert.match(tick[0], /background:var\(--dsw-alias-label-caption/)
 })
 
 test('图标是合法 SVG 且不超过 256 KiB', () => {

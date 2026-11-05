@@ -160,6 +160,23 @@ function buildProviderOps(provider, providerConfig, profile) {
   return ops
 }
 
+/**
+ * 从 Settings descriptors 中取出某个 profile entry 的实时表单值与 revision。
+ *
+ * settings 服务没有 `get(ns)`；表单是唯一公开的读取面。`providers` 是
+ * volatile 字段，表单 value 因此携带完整的 Provider 配置。
+ *
+ * @param descriptors Settings.describe() 的返回值
+ * @param namespace profile entry id（这里固定是 `llm-pi-ai`）
+ * @returns {undefined | { value: unknown, revision: number }}
+ */
+export function pickSettingsForm(descriptors, namespace) {
+  if (!Array.isArray(descriptors)) return undefined
+  const descriptor = descriptors.find((row) => isRecord(row) && row.ns === namespace)
+  if (descriptor === undefined) return undefined
+  return { value: descriptor.value, revision: descriptor.revision }
+}
+
 /** 为 llm-pi-ai 中已经存在的全部 Provider 生成增量更新。 */
 export function buildReasoningOps(current, config = {}) {
   const providers = atPath(current, ['providers'])
