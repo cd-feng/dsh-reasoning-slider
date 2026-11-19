@@ -1,6 +1,6 @@
 {
   "name": "dsh-reasoning-slider",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "type": "module",
   "description": "A reasoning-effort slider and model seat for DeepSeek Harness: drag to change the model's reasoning level.",
@@ -33,12 +33,15 @@
   ],
   "license": "MIT",
   "engines": {
-    "node": ">=20"
+    "node": ">=24.9"
   },
   "scripts": {
     "test": "node --check index.js && node --check client.js && node test/smoke.mjs && node test/host.mjs"
   },
   "dsh": {
+    "engines": {
+      "dsh": ">=0.2.2-rc.1"
+    },
     "bundle": {
       "patch": "./cordis.patch.yml"
     },
@@ -47,7 +50,6 @@
       "inject": [
         "@deepseek-ai/dsh-api-remotes",
         "@deepseek-ai/dsh-api-session-controller",
-        "@deepseek-ai/dsh-client-runtime",
         "@deepseek-ai/dsh-client-locale",
         "@deepseek-ai/dsh-client-ui-conversation",
         "@deepseek-ai/dsh-client-ui-model-selection"

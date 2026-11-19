@@ -89,10 +89,18 @@ npm test   # node --check + 冒烟断言 + Host 端到端断言
 契约、Host apply 的启动重试与冲突告警、明暗主题 token、客户端身份与结构、图标与文案
 元数据。
 
+## 兼容性
+
+| 项 | 要求 |
+| --- | --- |
+| DeepSeek Harness | `>=0.2.2-rc.1`（实测 0.2.2-rc.5） |
+| Node.js | `>=24.9`（DSH 自 0.2.1-rc.2 起不再支持 Node 22） |
+
 ## 已知限制
 
-- 客户端服务注入是硬依赖（`slots`、`locale`、`modelDirectories`、`sessions`、
-  `remote`、`remote.session`），Harness 若改名任一服务，插件将无法激活。
+- 客户端服务注入是硬依赖（`slots`、`locale`、`modelDirectories`），Harness 若改名任一
+  服务，插件将无法激活。三者缺一都意味着模型座或设置面板本身不存在，所以是必要依赖；
+  其余服务一律不列，避免因为无关服务缺席而静默不激活。
 - 没有 Config schema（见上），patch 里拼错不会报错。
 - Host 同步依赖 `llm-pi-ai` 把 `providers` 保持为 volatile 表单字段；Harness 若改变
   表单化方式，需要复验读取面。

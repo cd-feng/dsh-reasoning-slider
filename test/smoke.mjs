@@ -189,11 +189,17 @@ test('manifest 声明了 bundle patch 与 web 客户端', () => {
   assert.deepEqual(manifest.dsh.client.inject, [
     '@deepseek-ai/dsh-api-remotes',
     '@deepseek-ai/dsh-api-session-controller',
-    '@deepseek-ai/dsh-client-runtime',
     '@deepseek-ai/dsh-client-locale',
     '@deepseek-ai/dsh-client-ui-conversation',
     '@deepseek-ai/dsh-client-ui-model-selection',
   ])
+})
+
+test('manifest 只声明存在且被用到的服务与版本闸门', () => {
+  // @deepseek-ai/dsh-client-runtime 在 0.2.2 系列里已不存在，留着只会误导。
+  assert.equal(manifest.dsh.client.inject.includes('@deepseek-ai/dsh-client-runtime'), false)
+  assert.equal(manifest.engines.node, '>=24.9')
+  assert.equal(manifest.dsh.engines.dsh, '>=0.2.2-rc.1')
 })
 
 test('Host 半侧经 settings 表单读写，并监听正确的事件', () => {
@@ -218,6 +224,9 @@ test('client.js 身份与结构正确', () => {
   assert.match(clientSource, /const NS = "reasoning-slider";/)
   assert.match(clientSource, /function ReasoningBar\(/)
   assert.match(clientSource, /name: "conversation.input.model"/)
+  // 模块级 inject 是 fiber 依赖表：不用的服务会让整个插件静默不激活。
+  assert.match(clientSource, /const inject = \[\s*"slots",\s*"locale",\s*"modelDirectories"\s*\];/)
+  assert.doesNotMatch(clientSource, /"remote\.session"/)
   // 滑块交互与吸附提交。
   assert.match(clientSource, /function EffortSlider\(/)
   assert.match(clientSource, /const next = snap\(positionFor\(event\.clientX\)\);/)

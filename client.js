@@ -596,13 +596,13 @@ window.__ModuleLoader__.load({
 			};
 		}
 		const NS = "reasoning-slider";
+		// 只列 apply() 真正读到的服务。`sessions` / `remote` / `remote.session`
+		// 以前也在这里，但代码从未使用它们：模块级 inject 是 Cordis 的 fiber
+		// 依赖表，任何一个服务没就绪都会让整个插件静默不激活，所以不用的不列。
 		const inject = [
 			"slots",
 			"locale",
-			"modelDirectories",
-			"sessions",
-			"remote",
-			"remote.session"
+			"modelDirectories"
 		];
 		function apply(ctx) {
 			ctx.effect(() => ctx.locale.register(NS, {
