@@ -199,7 +199,8 @@ test('manifest 只声明存在且被用到的服务与版本闸门', () => {
   // @deepseek-ai/dsh-client-runtime 在 0.2.2 系列里已不存在，留着只会误导。
   assert.equal(manifest.dsh.client.inject.includes('@deepseek-ai/dsh-client-runtime'), false)
   assert.equal(manifest.engines.node, '>=24.9')
-  assert.equal(manifest.dsh.engines.dsh, '>=0.2.2-rc.1')
+  assert.equal(manifest.engines.dsh, '^0.3.0-rc.4')
+  assert.equal(manifest.dsh.engines, undefined)
 })
 
 test('Host 半侧经 settings 表单读写，并监听正确的事件', () => {
@@ -222,8 +223,14 @@ test('client.js 身份与结构正确', () => {
   assert.match(clientSource, /const STYLE_ID = "dsh-reasoning-slider-styles";/)
   assert.match(clientSource, /const PLUGIN_ID = "dsh-reasoning-slider";/)
   assert.match(clientSource, /const NS = "reasoning-slider";/)
-  assert.match(clientSource, /function ReasoningBar\(/)
-  assert.match(clientSource, /name: "conversation.input.model"/)
+  assert.match(clientSource, /function ReasoningOption\(/)
+  assert.match(clientSource, /function ReasoningPane\(/)
+  assert.match(clientSource, /name: "conversation.input.model.options"/)
+  assert.match(clientSource, /name: "conversation.input.model.pane"/)
+  // 不再覆盖官方模型座，也不能遮住它的 label/options/pane 子槽。
+  assert.doesNotMatch(clientSource, /name: "conversation\.input\.model",/)
+  assert.doesNotMatch(clientSource, /priority:\s*-1/)
+  assert.match(clientSource, /"data-model-menu-pane": PANE_KEY/)
   // 模块级 inject 是 fiber 依赖表：不用的服务会让整个插件静默不激活。
   assert.match(clientSource, /const inject = \[\s*"slots",\s*"locale",\s*"modelDirectories"\s*\];/)
   assert.doesNotMatch(clientSource, /"remote\.session"/)
@@ -233,12 +240,12 @@ test('client.js 身份与结构正确', () => {
   assert.match(clientSource, /onCommit\(next\);/)
 })
 
-test('模型弹层带完整悬浮菜单材质（填充 + 毛玻璃）', () => {
-  const rule = clientSource.match(/\.dsh-reasoning-model__popover\{[^}]*\}/)
-  assert.ok(rule !== null, '缺少 .dsh-reasoning-model__popover 规则')
-  // 只画半透明填充、不叠 backdrop-filter 会让下层内容透上来，与原生菜单不一致。
-  assert.match(rule[0], /background:var\(--dsw-specific-menu/)
-  assert.match(rule[0], /backdrop-filter:var\(--dsw-menu-backdrop-filter/)
+test('挂进官方模型菜单的 options / pane，而不是自带弹层', () => {
+  // 官方模型菜单负责菜单材质、焦点与 Escape；插件只提供子面板内容。
+  assert.match(clientSource, /className: "dsh-reasoning-option"/)
+  assert.match(clientSource, /className: "dsh-reasoning-pane"/)
+  assert.doesNotMatch(clientSource, /dsh-reasoning-model__popover/)
+  assert.doesNotMatch(clientSource, /dsh-reasoning-model__trigger/)
 })
 
 test('滑轨跟随明暗主题 token，不写死浅色', () => {

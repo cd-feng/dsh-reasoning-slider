@@ -1,9 +1,9 @@
 {
   "name": "dsh-reasoning-slider",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
-  "description": "A reasoning-effort slider and model seat for DeepSeek Harness: drag to change the model's reasoning level.",
+  "description": "A reasoning-effort slider extension for DeepSeek Harness's model menu: drag to change the model's reasoning level.",
   "main": "index.js",
   "exports": {
     ".": "./index.js",
@@ -19,7 +19,8 @@
     "cordis.patch.yml",
     "locale/*.json",
     "icon.svg",
-    "README.md"
+    "README.md",
+    "CHANGELOG.md"
   ],
   "keywords": [
     "dsh",
@@ -33,15 +34,13 @@
   ],
   "license": "MIT",
   "engines": {
-    "node": ">=24.9"
+    "node": ">=24.9",
+    "dsh": "^0.3.0-rc.4"
   },
   "scripts": {
-    "test": "node --check index.js && node --check client.js && node test/smoke.mjs && node test/host.mjs"
+    "test": "node --check index.js && node --check client.js && node test/smoke.mjs && node test/client-slots.mjs && node test/host.mjs"
   },
   "dsh": {
-    "engines": {
-      "dsh": ">=0.2.2-rc.1"
-    },
     "bundle": {
       "patch": "./cordis.patch.yml"
     },

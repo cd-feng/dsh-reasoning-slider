@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Reasoning Slider",
-    "description": "Drag the slider or pick a model to change the model's reasoning level."
+    "description": "Drag a thick slider in the model menu to change the current model's reasoning level."
   }
 }

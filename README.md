@@ -1,20 +1,23 @@
 # dsh-reasoning-slider
 
-DeepSeek Harness 插件：把输入框里的模型座换成「模型 + 推理强度」入口 —— 点开弹层，
-拖动厚滑轨即可切换模型的推理强度（reasoning effort），当前模型与档位一眼可见。
+DeepSeek Harness 插件：在**官方模型菜单**里增加「推理强度滑杆」。打开输入框右侧的模型座，
+点这一行进入滑轨面板，拖动厚滑轨即可切换当前模型的推理强度（reasoning effort）。
+它不替换官方模型座，也不接管模型目录与模型切换。
 
 ## 功能
 
-- **接管模型座**：`conversation.input.model` 槽位渲染为 `⚡ 模型名 · 推理强度 档位`。
-- **厚滑轨滑块**：弹层内拖动、点击档位圆点、键盘方向键都能切换；拖动时吸附到离散档位，
+- **官方模型菜单扩展**：注册 `conversation.input.model.options` 入口和
+  `conversation.input.model.pane` 滑轨面板；模型选择、搜索和子槽扩展仍归
+  `ui-model-selection` 与 `ui-agent-team` 等官方插件。
+- **厚滑轨滑块**：拖动、点击刻度、键盘方向键都能切换；拖动时吸附到离散档位，
   松手才提交。
-- **模型弹层**：按 Provider 折叠列出全部模型，并标出每个模型支持的推理档位。
 - **最高档特效**：滑到最高档时滑轨出现紫色辉光、闪烁与拖尾。
-- **明暗主题跟随**：滑轨轨道、刻度、弹层材质全部取 Harness 主题 token，暗色下不再出现
+- **明暗主题跟随**：滑轨轨道、刻度与滑轨面板全部取 Harness 主题 token，暗色下不再出现
   亮白轨道。
 - **零配置发现**：Host 半侧通过 `settings` 表单自动为各 Provider 补齐推理强度声明，
   默认不用写任何配置。
-- **失败回落**：提交失败时界面回落到已提交档位，不会停在半路。
+- **失败回落**：提交失败时由官方模型菜单的 Toast 报错，并回落到已提交档位。
+- 官方模型菜单自带的「推理强度」列表仍然保留；滑杆是额外的操作入口。
 
 ## 安装
 
@@ -31,9 +34,8 @@ plugin_manager(action=install_bundle, target=github:cd-feng/dsh-reasoning-slider
 
 ## 使用
 
-- 输入框右侧的模型座就是入口，点开弹层可以切换模型。
-- 拖动滑轨、点击圆点或按方向键切换档位，松手提交。
-- 模型没有推理元数据时不显示滑块。
+- 打开输入框右侧的模型座 →「推理强度滑杆」→ 拖动滑轨、点击刻度或按方向键切换档位，松手提交。
+- 模型没有推理元数据或只有一档时不显示滑杆入口。
 - 卸载：`plugin_manager(action=remove_bundle, target=dsh-reasoning-slider)`。
 
 ## 配置
@@ -70,8 +72,9 @@ profile 的 patch 里覆盖本插件的 config：
 ```text
 index.js             Host：llm-pi-ai 推理强度增量同步
 reasoning-ops.js     纯函数：增量 ops 生成（可单测）
-client.js            浏览器半侧：模型座 + 推理强度滑块
-test/smoke.mjs       17 项冒烟断言
+client.js            浏览器半侧：官方模型菜单 options/pane + 推理强度滑块
+test/smoke.mjs       18 项冒烟断言
+test/client-slots.mjs 官方模型菜单 options/pane 接线断言
 test/host.mjs        4 项 Host 端到端断言（用假 settings 跑 apply 全路径）
 cordis.patch.yml     bundle patch
 locale/{zh,en}.json  插件管理器展示文案
@@ -81,19 +84,19 @@ icon.svg             图标
 ## 开发
 
 ```bash
-npm test   # node --check + 冒烟断言 + Host 端到端断言
+npm test   # node --check + 冒烟断言 + 槽位接线断言 + Host 端到端断言
 ```
 
 测试覆盖：推理声明增量语义（不覆盖已有值、`disabled`、`modelOverrides`、`auto:false`、
 四级映射合并）、settings 表单读取与 `describe`/`mutate`/`settings/document-updated`
 契约、Host apply 的启动重试与冲突告警、明暗主题 token、客户端身份与结构、图标与文案
-元数据。
+元数据，以及作为扩展接入官方 `conversation.input.model.options` / `.pane` 而非覆盖模型座。
 
 ## 兼容性
 
 | 项 | 要求 |
 | --- | --- |
-| DeepSeek Harness | `>=0.2.2-rc.1`（实测 0.2.2-rc.5） |
+| DeepSeek Harness | `^0.3.0-rc.4`（实测 0.3.0-rc.4） |
 | Node.js | `>=24.9`（DSH 自 0.2.1-rc.2 起不再支持 Node 22） |
 
 ## 已知限制
@@ -101,10 +104,12 @@ npm test   # node --check + 冒烟断言 + Host 端到端断言
 - 客户端服务注入是硬依赖（`slots`、`locale`、`modelDirectories`），Harness 若改名任一
   服务，插件将无法激活。三者缺一都意味着模型座或设置面板本身不存在，所以是必要依赖；
   其余服务一律不列，避免因为无关服务缺席而静默不激活。
+- 依赖官方 `ui-model-selection` 声明的 `conversation.input.model.options` /
+  `conversation.input.model.pane` 子槽；若官方模型座未加载或子槽改名，扩展会等待而不是崩。
 - 没有 Config schema（见上），patch 里拼错不会报错。
 - Host 同步依赖 `llm-pi-ai` 把 `providers` 保持为 volatile 表单字段；Harness 若改变
   表单化方式，需要复验读取面。
-- 滑块样式与弹层结构跟随 Harness 前端版本，升级后需要复验。
+- 滑轨样式与菜单子槽结构跟随 Harness 前端版本，升级后需要复验。
 
 ## 许可
 
