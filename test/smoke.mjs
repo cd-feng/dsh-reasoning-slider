@@ -223,14 +223,13 @@ test('client.js 身份与结构正确', () => {
   assert.match(clientSource, /const STYLE_ID = "dsh-reasoning-slider-styles";/)
   assert.match(clientSource, /const PLUGIN_ID = "dsh-reasoning-slider";/)
   assert.match(clientSource, /const NS = "reasoning-slider";/)
-  assert.match(clientSource, /function ReasoningOption\(/)
-  assert.match(clientSource, /function ReasoningPane\(/)
+  assert.match(clientSource, /function ReasoningInline\(/)
   assert.match(clientSource, /name: "conversation.input.model.options"/)
-  assert.match(clientSource, /name: "conversation.input.model.pane"/)
-  // 不再覆盖官方模型座，也不能遮住它的 label/options/pane 子槽。
+  assert.doesNotMatch(clientSource, /conversation\.input\.model\.pane/)
+  // 不再覆盖官方模型座，也不能遮住它的 label/options 子槽。
   assert.doesNotMatch(clientSource, /name: "conversation\.input\.model",/)
   assert.doesNotMatch(clientSource, /priority:\s*-1/)
-  assert.match(clientSource, /"data-model-menu-pane": PANE_KEY/)
+  assert.match(clientSource, /order: -10,/)
   // 模块级 inject 是 fiber 依赖表：不用的服务会让整个插件静默不激活。
   assert.match(clientSource, /const inject = \[\s*"slots",\s*"locale",\s*"modelDirectories"\s*\];/)
   assert.doesNotMatch(clientSource, /"remote\.session"/)
@@ -240,12 +239,28 @@ test('client.js 身份与结构正确', () => {
   assert.match(clientSource, /onCommit\(next\);/)
 })
 
-test('挂进官方模型菜单的 options / pane，而不是自带弹层', () => {
-  // 官方模型菜单负责菜单材质、焦点与 Escape；插件只提供子面板内容。
-  assert.match(clientSource, /className: "dsh-reasoning-option"/)
-  assert.match(clientSource, /className: "dsh-reasoning-pane"/)
+test('根菜单直接内嵌滑杆，并隐藏官方推理等级行', () => {
+  // 官方模型菜单负责菜单材质、焦点与 Escape；插件只往它的 options 子槽里内嵌。
+  assert.match(clientSource, /className: "dsh-reasoning-inline"/)
+  assert.match(clientSource, /className: "dsh-reasoning-inline__header"/)
   assert.doesNotMatch(clientSource, /dsh-reasoning-model__popover/)
   assert.doesNotMatch(clientSource, /dsh-reasoning-model__trigger/)
+
+  // 用官方 model 命名空间的本地化文案定位 official effort 行；配置的自有行
+  // 和带 data-model-menu-pane 的行都必须排除，绝不能误伤自己。
+  assert.match(clientSource, /const MODEL_NS = "model";/)
+  assert.match(clientSource, /const officialEffortLabel = tModel\("menu\.effort"\);/)
+  assert.match(clientSource, /function findOfficialEffortRow\(menu, label\)/)
+  assert.match(clientSource, /:scope > button\[role="menuitem"\]/)
+  assert.match(clientSource, /row\.hidden = true;/)
+  assert.match(clientSource, /row\.disabled = true;/)
+  assert.match(clientSource, /row\.setAttribute\(HIDDEN_ATTR, ""\);/)
+  assert.match(clientSource, /\[data-model-menu\] > button\[data-reasoning-slider-row-hidden\]\{display:none!important\}/)
+
+  // 键盘：标题按钮承接菜单的上下移动，←/→/Home/End 调档并阻止冒泡；
+  // 滑杆自身也停掉 keydown 冒泡，避免被官网菜单的 Arrow 导航抢走。
+  assert.match(clientSource, /event\.stopPropagation\(\);/)
+  assert.match(clientSource, /event\.key === "Home"/)
 })
 
 test('滑轨跟随明暗主题 token，不写死浅色', () => {

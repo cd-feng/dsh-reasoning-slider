@@ -1,9 +1,9 @@
 {
   "name": "dsh-reasoning-slider",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
-  "description": "A reasoning-effort slider extension for DeepSeek Harness's model menu: drag to change the model's reasoning level.",
+  "description": "An inline reasoning-effort slider for DeepSeek Harness's model menu: it replaces the duplicate effort list entry with a directly draggable slider.",
   "main": "index.js",
   "exports": {
     ".": "./index.js",

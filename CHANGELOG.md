@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.3.0
+
+把重复的「推理强度滑杆」入口合并回官方「推理等级」的位置。
+
+- 不再注册 `conversation.input.model.pane`，也不再在根菜单追加第二个滑杆入口。
+- 在 `conversation.input.model.options` 根层（`order: -10`）直接渲染「推理等级」标题与
+  厚滑轨；模型行下方就是滑杆，不用点进去。
+- 按官方 `menu.effort` 本地化文案识别并隐藏官方根菜单的「推理等级」行
+  （`hidden` + `disabled` + `data-reasoning-slider-row-hidden`），不再并排出现两个入口。
+- 键盘：标题按钮进入官方方向键导航，Enter 聚焦滑杆，←/→、Home/End 调档；滑杆的
+  keydown 阻止冒泡，避免被官方菜单的 Arrow 导航抢走。
+- 提交仍共享 `modelDirectories.select`，失败走官方 `reportFailure` Toast。
+
 ## 0.2.0
 
 适配 DeepSeek Harness 0.3.0-rc.4，并修复对官方模型菜单的遮挡。

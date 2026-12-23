@@ -1,6 +1,7 @@
 /**
  * 客户端插槽接线冒烟：不启动 Harness，只执行 ModuleLoader 工厂并调用 apply，
- * 验证只注册官方模型菜单的 options / pane 扩展，不去覆盖 conversation.input.model。
+ * 验证只注册官方模型菜单的 options 子槽，在根菜单内嵌滑杆、隐藏官方推理
+ * 等级行，并且不覆盖 conversation.input.model。
  */
 
 import assert from 'node:assert/strict'
@@ -30,6 +31,7 @@ const fakeReact = {
     return { type, props: { ...(props ?? {}), children: children.length <= 1 ? children[0] : children } }
   },
   useEffect() {},
+  useLayoutEffect() {},
   useRef(value) { return { current: value } },
   useState(initial) { return [typeof initial === 'function' ? initial() : initial, () => {}] },
   useSyncExternalStore(_subscribe, getSnapshot) { return getSnapshot() }
@@ -65,6 +67,7 @@ const slots = {
     return () => {}
   }
 }
+const boundNamespaces = []
 const ctx = {
   effect(run) {
     const dispose = run()
@@ -72,7 +75,8 @@ const ctx = {
   },
   locale: {
     register() { return () => {} },
-    bind() {
+    bind(namespace) {
+      boundNamespaces.push(namespace)
       return (key, values) => values === undefined ? key : `${key}:${JSON.stringify(values)}`
     }
   },
@@ -93,26 +97,25 @@ const ctx = {
 client.apply(ctx)
 
 assert.deepEqual(Array.from(injectedServices), ['slots', 'modelDirectories'])
-assert.equal(registrations.length, 2, '只应注册 options 与 pane 两个扩展')
-const option = registrations.find(({ config }) => config.name === 'conversation.input.model.options')
-const pane = registrations.find(({ config }) => config.name === 'conversation.input.model.pane')
-assert.ok(option, '缺少 conversation.input.model.options 入口')
-assert.ok(pane, '缺少 conversation.input.model.pane 面板')
+assert.equal(registrations.length, 1, '只应注册 conversation.input.model.options 一个扩展')
+assert.equal(registrations[0].config.name, 'conversation.input.model.options')
 assert.equal(registrations.some(({ config }) => config.name === 'conversation.input.model'), false)
-assert.equal('priority' in option.config, false, '不能抢官方模型座')
-assert.equal(option.config.id, 'reasoning-slider')
-assert.equal(option.config.order, 20)
-assert.equal(pane.config.key, 'reasoning-slider')
-assert.equal(typeof option.config.inject, 'function')
-assert.equal(typeof pane.config.inject, 'function')
+assert.equal(registrations.some(({ config }) => config.name === 'conversation.input.model.pane'), false)
+assert.equal('priority' in registrations[0].config, false, '不能抢官方模型座')
+assert.equal(registrations[0].config.id, 'reasoning-slider')
+assert.equal(registrations[0].config.order, -10, '必须排在 agent-team 之前，紧接模型行显示')
+assert.equal(typeof registrations[0].config.inject, 'function')
+assert.ok(boundNamespaces.includes('model'), '需要绑定官方 model 本地化命名空间来识别官方的 effort 行')
 
-const face = option.config.inject('session-test')
+const face = registrations[0].config.inject('session-test')
 assert.equal(sessionSeen, 'session-test')
 assert.equal(face.directory, directory.store)
 assert.equal(typeof face.select, 'function')
+assert.equal(typeof face.tModel, 'function')
 assert.equal((await face.select({ provider: 'p', model: 'm', reasoningEffort: 'high' })).ok, true)
 
 const t = (key, values) => values === undefined ? key : `${key}:${JSON.stringify(values)}`
+const tModel = (key) => key === 'menu.effort' ? '推理等级' : key
 const reasoning = {
   efforts: [{ id: 'low', name: 'Low' }, { id: 'high', name: 'High' }],
   defaultEffort: 'low'
@@ -125,34 +128,94 @@ snapshot = {
   failures: []
 }
 
-const opened = []
-const optionTree = option.component({ locked: false, openPane: (pane) => opened.push(pane), directory: directory.store, t })
-assert.equal(optionTree.type, 'button')
-assert.equal(optionTree.props.role, 'menuitem')
-assert.equal(optionTree.props['data-model-menu-pane'], 'reasoning-slider')
-optionTree.props.onClick()
-assert.equal(JSON.stringify(opened), JSON.stringify([{ key: 'reasoning-slider', title: 'sliderTitle' }]))
+const reportFailures = []
+const inlineTree = registrations[0].component({
+  locked: false,
+  reportFailure: (message) => reportFailures.push(message),
+  directory: directory.store,
+  select: face.select,
+  t,
+  tModel
+})
+assert.equal(inlineTree.type, 'div')
+assert.equal(inlineTree.props.className, 'dsh-reasoning-inline')
+assert.equal(inlineTree.props.role, 'group')
+assert.equal(inlineTree.props['data-reasoning-slider-inline'], '')
+assert.equal(inlineTree.props['data-max'], 'true')
 
-const paneTree = pane.component({ locked: false, reportFailure() {}, directory: directory.store, select: face.select, t })
-const commit = paneTree.props.children.find((child) => child?.props?.onCommit !== undefined)
-assert.ok(commit, '滑轨面板里应渲染带 onCommit 的 EffortSlider')
+const header = inlineTree.props.children.find((child) => child?.props?.role === 'menuitem')
+assert.ok(header, '应渲染与官方同文案的推理等级标题按钮')
+assert.equal(header.type, 'button')
+assert.equal(header.props.className, 'dsh-reasoning-inline__header')
+assert.equal(header.props['data-reasoning-slider-inline'], '')
+assert.equal(header.props['data-model-menu-pane'], undefined)
+
+const commit = inlineTree.props.children.find((child) => child?.props?.onCommit !== undefined)
+assert.ok(commit, '根菜单内应直接渲染带 onCommit 的 EffortSlider')
+assert.equal(commit.type.name, 'EffortSlider')
 await commit.props.onCommit(0)
 assert.equal(JSON.stringify(selectCalls[selectCalls.length - 1]), JSON.stringify({ provider: 'p', model: 'm', reasoningEffort: 'low' }))
 
-const failures = []
-const failingPane = pane.component({
+const failingInline = registrations[0].component({
   locked: false,
-  reportFailure: (message) => failures.push(message),
+  reportFailure: (message) => reportFailures.push(message),
   directory: directory.store,
   select: async () => ({ ok: false, error: { message: 'boom' } }),
-  t
+  t,
+  tModel
 })
-const failingCommit = failingPane.props.children.find((child) => child?.props?.onCommit !== undefined)
+const failingCommit = failingInline.props.children.find((child) => child?.props?.onCommit !== undefined)
 await failingCommit.props.onCommit(0)
-assert.equal(failures.length, 1)
-assert.match(failures[0], /boom/)
+assert.equal(reportFailures.length, 1)
+assert.match(reportFailures[0], /boom/)
+
+/* ── 隐藏官方推理等级行的定位 helper ─────────────────────────────────────── */
+
+const { findOfficialEffortRow } = client.__testing
+function fakeRow(text, attributes = []) {
+  return {
+    hasAttribute(name) { return attributes.includes(name) },
+    firstElementChild: { textContent: `  ${text}  ` }
+  }
+}
+const officialRow = fakeRow('推理等级')
+const inlineHeader = fakeRow('推理等级', ['data-reasoning-slider-inline'])
+const pluginPane = fakeRow('推理等级', ['data-model-menu-pane'])
+const otherRow = fakeRow('模型')
+let queriedSelector
+const menu = {
+  querySelectorAll(selector) {
+    queriedSelector = selector
+    return [otherRow, inlineHeader, pluginPane, officialRow]
+  }
+}
+assert.equal(findOfficialEffortRow(menu, '推理等级'), officialRow)
+assert.equal(queriedSelector, ':scope > button[role="menuitem"]')
+assert.equal(findOfficialEffortRow(menu, 'Effort'), null, '未命中时不能误伤其他菜单行')
 
 snapshot = { current: null, groups: [], status: 'ready', error: null, failures: [] }
-assert.equal(option.component({ locked: false, openPane() {}, directory: directory.store, t }), null)
+assert.equal(registrations[0].component({
+  locked: false,
+  reportFailure() {},
+  directory: directory.store,
+  select: face.select,
+  t,
+  tModel
+}), null)
+snapshot = {
+  current: { provider: 'p', model: 'm' },
+  groups: [{ id: 'p', name: 'Provider', models: [{ id: 'm', name: 'Model', reasoning: { efforts: [{ id: 'low', name: 'Low' }] } }] }],
+  status: 'ready',
+  error: null,
+  failures: []
+}
+assert.equal(registrations[0].component({
+  locked: false,
+  reportFailure() {},
+  directory: directory.store,
+  select: face.select,
+  t,
+  tModel
+}), null, '只有一档时留给官方的推理等级入口')
 
-console.log('客户端插槽接线断言通过：options / pane 已注册，官方模型座未被覆盖，提交成功与失败路径均可用')
+console.log('客户端插槽接线断言通过：根菜单内嵌滑杆、隐藏官方入口、提交成功与失败路径均可用')

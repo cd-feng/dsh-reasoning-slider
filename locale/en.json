@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Reasoning Slider",
-    "description": "Drag a thick slider in the model menu to change the current model's reasoning level."
+    "description": "Drag a thick slider directly in the model menu to change reasoning effort, replacing the duplicate effort list entry."
   }
 }

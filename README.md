@@ -1,23 +1,24 @@
 # dsh-reasoning-slider
 
-DeepSeek Harness 插件：在**官方模型菜单**里增加「推理强度滑杆」。打开输入框右侧的模型座，
-点这一行进入滑轨面板，拖动厚滑轨即可切换当前模型的推理强度（reasoning effort）。
-它不替换官方模型座，也不接管模型目录与模型切换。
+DeepSeek Harness 插件：把**官方模型菜单**里那条「推理等级」列表入口，换成同一位置的直接滑杆。
+打开输入框右侧的模型座，模型行下面就是滑轨，拖动、点击刻度或按方向键即可切换当前模型的
+推理等级（reasoning effort）；不用再点进列表选档。模型选择、搜索与其它子槽扩展仍归
+`ui-model-selection` 等官方插件。
 
 ## 功能
 
-- **官方模型菜单扩展**：注册 `conversation.input.model.options` 入口和
-  `conversation.input.model.pane` 滑轨面板；模型选择、搜索和子槽扩展仍归
-  `ui-model-selection` 与 `ui-agent-team` 等官方插件。
+- **根菜单内嵌滑杆**：只注册 `conversation.input.model.options`（`order: -10`，排在
+  agent-team 之前），在模型行下方直接渲染「推理等级」标题与厚滑轨。
+- **隐藏官方重复入口**：识别并隐藏官方根菜单的「推理等级」行，同一设置不再并排出现两个
+  入口；官方模型座、模型选择、搜索和其它 options 不受影响。
 - **厚滑轨滑块**：拖动、点击刻度、键盘方向键都能切换；拖动时吸附到离散档位，
-  松手才提交。
+  松手才提交。`Home` / `End` 也可直接到首尾档。
 - **最高档特效**：滑到最高档时滑轨出现紫色辉光、闪烁与拖尾。
-- **明暗主题跟随**：滑轨轨道、刻度与滑轨面板全部取 Harness 主题 token，暗色下不再出现
+- **明暗主题跟随**：滑轨轨道、刻度与滑杆区域全部取 Harness 主题 token，暗色下不再出现
   亮白轨道。
 - **零配置发现**：Host 半侧通过 `settings` 表单自动为各 Provider 补齐推理强度声明，
   默认不用写任何配置。
 - **失败回落**：提交失败时由官方模型菜单的 Toast 报错，并回落到已提交档位。
-- 官方模型菜单自带的「推理强度」列表仍然保留；滑杆是额外的操作入口。
 
 ## 安装
 
@@ -34,8 +35,10 @@ plugin_manager(action=install_bundle, target=github:cd-feng/dsh-reasoning-slider
 
 ## 使用
 
-- 打开输入框右侧的模型座 →「推理强度滑杆」→ 拖动滑轨、点击刻度或按方向键切换档位，松手提交。
-- 模型没有推理元数据或只有一档时不显示滑杆入口。
+- 打开输入框右侧的模型座 → 模型行下方的「推理等级」滑杆 → 拖动滑轨、点击刻度或按方向键
+  切换档位，松手提交。官方自带的「推理等级」列表入口会隐藏，不再出现两个入口。
+- 键盘：用方向键把菜单焦点移到「推理等级」标题，按 Enter 聚焦滑杆，再用 ←/→、Home/End 调档。
+- 模型没有推理元数据或只有一档时不渲染滑杆（官方「推理等级」行保持原样）。
 - 卸载：`plugin_manager(action=remove_bundle, target=dsh-reasoning-slider)`。
 
 ## 配置
@@ -72,9 +75,9 @@ profile 的 patch 里覆盖本插件的 config：
 ```text
 index.js             Host：llm-pi-ai 推理强度增量同步
 reasoning-ops.js     纯函数：增量 ops 生成（可单测）
-client.js            浏览器半侧：官方模型菜单 options/pane + 推理强度滑块
+client.js            浏览器半侧：官方模型菜单根层内嵌的推理等级滑杆
 test/smoke.mjs       18 项冒烟断言
-test/client-slots.mjs 官方模型菜单 options/pane 接线断言
+test/client-slots.mjs 根菜单 options 内嵌滑杆与隐藏官方行断言
 test/host.mjs        4 项 Host 端到端断言（用假 settings 跑 apply 全路径）
 cordis.patch.yml     bundle patch
 locale/{zh,en}.json  插件管理器展示文案
@@ -90,7 +93,8 @@ npm test   # node --check + 冒烟断言 + 槽位接线断言 + Host 端到端�
 测试覆盖：推理声明增量语义（不覆盖已有值、`disabled`、`modelOverrides`、`auto:false`、
 四级映射合并）、settings 表单读取与 `describe`/`mutate`/`settings/document-updated`
 契约、Host apply 的启动重试与冲突告警、明暗主题 token、客户端身份与结构、图标与文案
-元数据，以及作为扩展接入官方 `conversation.input.model.options` / `.pane` 而非覆盖模型座。
+元数据，以及根菜单 `conversation.input.model.options` 内嵌滑杆、隐藏官方推理等级行的
+定位 helper 与提交失败路径。
 
 ## 兼容性
 
@@ -104,8 +108,11 @@ npm test   # node --check + 冒烟断言 + 槽位接线断言 + Host 端到端�
 - 客户端服务注入是硬依赖（`slots`、`locale`、`modelDirectories`），Harness 若改名任一
   服务，插件将无法激活。三者缺一都意味着模型座或设置面板本身不存在，所以是必要依赖；
   其余服务一律不列，避免因为无关服务缺席而静默不激活。
-- 依赖官方 `ui-model-selection` 声明的 `conversation.input.model.options` /
-  `conversation.input.model.pane` 子槽；若官方模型座未加载或子槽改名，扩展会等待而不是崩。
+- 依赖官方 `ui-model-selection` 声明的 `conversation.input.model.options` 子槽；若官方模型座
+  未加载或子槽改名，扩展会等待而不是崩。
+- 隐藏官方「推理等级」行依赖官方根菜单的未公开 DOM 契约：`[data-model-menu]` 的直接
+  子按钮 `role="menuitem"`，首格文案来自官方 locale 的 `menu.effort`。DSH 升级若改这些，
+  插件会找不到该行（安全降级为官方行仍在、滑杆也显示），需要复验并跟进。
 - 没有 Config schema（见上），patch 里拼错不会报错。
 - Host 同步依赖 `llm-pi-ai` 把 `providers` 保持为 volatile 表单字段；Harness 若改变
   表单化方式，需要复验读取面。
