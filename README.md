@@ -100,8 +100,11 @@ npm test   # node --check + 冒烟断言 + 槽位接线断言 + Host 端到端�
 
 | 项 | 要求 |
 | --- | --- |
-| DeepSeek Harness | `^0.3.0-rc.4`（实测 0.3.0-rc.4） |
+| DeepSeek Harness | `>=0.3.0-rc.1`（含 `0.4.0-rc.1`） |
 | Node.js | `>=24.9`（DSH 自 0.2.1-rc.2 起不再支持 Node 22） |
+
+升级到 DSH `0.4.0-rc.1` 后，若 pi-ai 报告模型或推理档位不可用，请检查 `modelOverrides`
+和已保存的模型选择。pi-ai 1.11.0 移除了部分模型和档位，插件不会自动迁移这些设置。
 
 ## 已知限制
 

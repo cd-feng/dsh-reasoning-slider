@@ -199,7 +199,7 @@ test('manifest 只声明存在且被用到的服务与版本闸门', () => {
   // @deepseek-ai/dsh-client-runtime 在 0.2.2 系列里已不存在，留着只会误导。
   assert.equal(manifest.dsh.client.inject.includes('@deepseek-ai/dsh-client-runtime'), false)
   assert.equal(manifest.engines.node, '>=24.9')
-  assert.equal(manifest.engines.dsh, '^0.3.0-rc.4')
+  assert.equal(manifest.engines.dsh, '>=0.3.0-rc.1')
   assert.equal(manifest.dsh.engines, undefined)
 })
 

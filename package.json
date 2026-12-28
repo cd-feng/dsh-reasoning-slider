@@ -1,6 +1,6 @@
 {
   "name": "dsh-reasoning-slider",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "type": "module",
   "description": "An inline reasoning-effort slider for DeepSeek Harness's model menu: it replaces the duplicate effort list entry with a directly draggable slider.",
@@ -35,7 +35,7 @@
   "license": "MIT",
   "engines": {
     "node": ">=24.9",
-    "dsh": "^0.3.0-rc.4"
+    "dsh": ">=0.3.0-rc.1"
   },
   "scripts": {
     "test": "node --check index.js && node --check client.js && node test/smoke.mjs && node test/client-slots.mjs && node test/host.mjs"
