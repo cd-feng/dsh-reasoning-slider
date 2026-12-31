@@ -28,7 +28,8 @@ vm.runInNewContext(source, sandbox, { filename: 'dsh-reasoning-slider/client.js'
 assert.equal(loaded.id, 'dsh-reasoning-slider')
 const fakeReact = {
   createElement(type, props, ...children) {
-    return { type, props: { ...(props ?? {}), children: children.length <= 1 ? children[0] : children } }
+    if (children.length === 0) return { type, props: { ...props } }
+    return { type, props: { ...(props ?? {}), children: children.length === 1 ? children[0] : children } }
   },
   useEffect() {},
   useLayoutEffect() {},
@@ -115,7 +116,7 @@ assert.equal(typeof face.tModel, 'function')
 assert.equal((await face.select({ provider: 'p', model: 'm', reasoningEffort: 'high' })).ok, true)
 
 const t = (key, values) => values === undefined ? key : `${key}:${JSON.stringify(values)}`
-const tModel = (key) => key === 'menu.effort' ? '推理等级' : key
+const tModel = (key) => ({ 'menu.effort': '推理等级', 'effort.providerDefault': 'Default' })[key] ?? key
 const reasoning = {
   efforts: [{ id: 'low', name: 'Low' }, { id: 'high', name: 'High' }],
   defaultEffort: 'low'
@@ -168,6 +169,34 @@ const failingCommit = failingInline.props.children.find((child) => child?.props?
 await failingCommit.props.onCommit(0)
 assert.equal(reportFailures.length, 1)
 assert.match(reportFailures[0], /boom/)
+
+function renderSelection() {
+  const tree = registrations[0].component({ ...face, t, tModel, locked: false, reportFailure: assert.fail })
+  const slider = tree.props.children.find((child) => child.type.name === 'EffortSlider')
+  const track = slider.type(slider.props)
+  assert.equal(tree.props.children[0].props.children[1].props.children, track.props['aria-valuetext'])
+  return { ...slider.props, value: track.props['aria-valuetext'] }
+}
+
+snapshot.current = { provider: 'p', model: 'm' }
+assert.equal(renderSelection().value, 'Low', '模型声明的默认档直接选中')
+assert.equal(renderSelection().efforts.length, 2)
+snapshot.groups[0].models.push({ id: 'other', reasoning: { efforts: reasoning.efforts } })
+snapshot.current = { provider: 'p', model: 'other' }
+const automatic = renderSelection()
+assert.equal(automatic.value, 'Default', '切换模型后不能猜测中间档')
+assert.equal(automatic.index, 0)
+const count = selectCalls.length
+await automatic.onCommit(0)
+assert.equal(selectCalls.length, count, '当前已是 Default 时不提交')
+await automatic.onCommit(1)
+assert.deepEqual({ ...selectCalls.at(-1) }, { provider: 'p', model: 'other', reasoningEffort: 'low' })
+snapshot.current.reasoningEffort = 'high'
+const high = renderSelection()
+assert.equal(high.index, 2)
+assert.equal(high.value, 'High')
+await high.onCommit(0)
+assert.deepEqual({ ...selectCalls.at(-1) }, { provider: 'p', model: 'other' }, '恢复默认时省略推理等级')
 
 /* ── 隐藏官方推理等级行的定位 helper ─────────────────────────────────────── */
 

@@ -138,7 +138,7 @@ window.__ModuleLoader__.load({
 					}),
 					...efforts.map((effort, effortIndex) => h("span", {
 						className: "dsh-reasoning-slider__tick",
-						key: effort.id,
+						key: effort.id === undefined ? "provider-default" : `effort:${effort.id}`,
 						"data-active": effortIndex <= shownIndex ? "true" : "false",
 						"data-major": effortIndex === shownIndex ? "true" : "false",
 						style: { left: positionForIndex(effortIndex) },
@@ -169,12 +169,14 @@ window.__ModuleLoader__.load({
 			const sectionRef = useRef(null);
 			const current = modelFor(state);
 			const reasoning = current?.model?.reasoning;
-			const efforts = reasoning?.efforts ?? [];
-			const selectedId = state.current?.reasoningEffort ?? reasoning?.defaultEffort
-				?? efforts[Math.floor(efforts.length / 2)]?.id;
-			const selectedIndex = Math.max(0, efforts.findIndex((effort) => effort.id === selectedId));
+			const levels = reasoning?.efforts ?? [];
+			// 与官方菜单一致：未声明默认档时，省略档位表示交给提供方决定。
+			const providerDefault = reasoning?.defaultEffort === undefined && levels.length >= 2;
+			const efforts = providerDefault ? [{ id: undefined, name: tModel("effort.providerDefault") }, ...levels] : levels;
+			const selectedId = state.current?.reasoningEffort ?? reasoning?.defaultEffort;
+			const selectedIndex = efforts.findIndex((effort) => effort.id === selectedId);
 			const currentKey = current === undefined ? "" : `${current.current.provider}\u0000${current.model.id}`;
-			const show = efforts.length >= 2;
+			const show = levels.length >= 2 && selectedIndex >= 0;
 
 			useEffect(() => {
 				setPendingIndex(null);
@@ -219,7 +221,7 @@ window.__ModuleLoader__.load({
 					const result = await select({
 						provider: current.group.id,
 						model: current.model.id,
-						reasoningEffort: effort.id
+						...(effort.id === undefined ? {} : { reasoningEffort: effort.id })
 					});
 					if (result === undefined) failure = t("unsupported");
 					else if (result.ok === false) failure = result.error.message;
@@ -284,7 +286,7 @@ window.__ModuleLoader__.load({
 					]
 				}),
 				h("div", { className: "dsh-reasoning-inline__scale", key: "scale", "aria-hidden": "true" }, [
-					h("span", { key: "efficient" }, t("efficient")),
+					h("span", { key: "efficient" }, providerDefault ? efforts[0].name : t("efficient")),
 					h("span", { key: "capable" }, t("capable"))
 				]),
 				h(EffortSlider, {
