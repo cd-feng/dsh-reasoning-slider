@@ -7,6 +7,9 @@ DeepSeek Harness 插件：把**官方模型菜单**里那条「推理等级」�
 
 ## 功能
 
+- **切换模型优先 High**：通过输入框模型菜单或 `/model` 切换模型时，如果目标模型提供
+  `high`，就随模型一起提交该档位；不支持时保留官方选择。切换会话、刷新页面不会重设
+  已有档位。同一模型内仍可手动调档，未声明默认档的模型也可以滑回 `Default`。
 - **根菜单内嵌滑杆**：只注册 `conversation.input.model.options`（`order: -10`，排在
   agent-team 之前），在模型行下方直接渲染「推理等级」标题与厚滑轨。
 - **隐藏官方重复入口**：识别并隐藏官方根菜单的「推理等级」行，同一设置不再并排出现两个
@@ -108,9 +111,9 @@ npm test   # node --check + 冒烟断言 + 槽位接线断言 + Host 端到端�
 
 ## 已知限制
 
-- 客户端服务注入是硬依赖（`slots`、`locale`、`modelDirectories`），Harness 若改名任一
-  服务，插件将无法激活。三者缺一都意味着模型座或设置面板本身不存在，所以是必要依赖；
-  其余服务一律不列，避免因为无关服务缺席而静默不激活。
+- 客户端依赖 `slots`、`locale`、`modelDirectories` 和 `uiSession`。切换默认值通过会话级
+  `ModelDirectory.select` 包装实现，会话释放或插件卸载时还原。DSH 升级后需要复核两个选择入口
+  是否仍使用这份目录。
 - 依赖官方 `ui-model-selection` 声明的 `conversation.input.model.options` 子槽；若官方模型座
   未加载或子槽改名，扩展会等待而不是崩。
 - 隐藏官方「推理等级」行依赖官方根菜单的未公开 DOM 契约：`[data-model-menu]` 的直接

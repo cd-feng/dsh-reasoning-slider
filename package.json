@@ -1,6 +1,6 @@
 {
   "name": "dsh-reasoning-slider",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "private": true,
   "type": "module",
   "description": "An inline reasoning-effort slider for DeepSeek Harness's model menu: it replaces the duplicate effort list entry with a directly draggable slider.",
@@ -50,6 +50,7 @@
         "@deepseek-ai/dsh-api-remotes",
         "@deepseek-ai/dsh-api-session-controller",
         "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-session",
         "@deepseek-ai/dsh-client-ui-conversation",
         "@deepseek-ai/dsh-client-ui-model-selection"
       ]

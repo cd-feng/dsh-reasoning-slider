@@ -47,14 +47,16 @@ let injectedServices
 let sessionSeen
 let snapshot = { current: null, groups: [], status: 'loading', error: null, failures: [] }
 const selectCalls = []
+let selectFailure
 const directory = {
   store: {
     subscribe() { return () => {} },
     getSnapshot() { return snapshot }
   },
-  select: async (selection) => {
+  async select(selection) {
+    assert.equal(this, directory)
     selectCalls.push(selection)
-    return { ok: true, value: undefined }
+    return selectFailure ?? { ok: true, value: undefined }
   }
 }
 
@@ -69,6 +71,15 @@ const slots = {
   }
 }
 const boundNamespaces = []
+const originalSelect = directory.select
+const pluginDisposers = []
+const sessionDisposers = []
+const binding = { sessionId: 'session-test', ctx: { effect(run) {
+  const dispose = run()
+  sessionDisposers.push(dispose)
+  return dispose
+} } }
+let sessionSource
 const ctx = {
   effect(run) {
     const dispose = run()
@@ -85,6 +96,12 @@ const ctx = {
     injectedServices = services
     callback({
       slots,
+      effect(run) { pluginDisposers.push(run()) },
+      uiSession: { provide(source) {
+        sessionSource = source
+        source.resolve(binding)
+        return () => { sessionSource = undefined }
+      } },
       modelDirectories: {
         directoryFor(sessionId) {
           sessionSeen = sessionId
@@ -97,7 +114,7 @@ const ctx = {
 
 client.apply(ctx)
 
-assert.deepEqual(Array.from(injectedServices), ['slots', 'modelDirectories'])
+assert.deepEqual(Array.from(injectedServices), ['slots', 'modelDirectories', 'uiSession'])
 assert.equal(registrations.length, 1, '只应注册 conversation.input.model.options 一个扩展')
 assert.equal(registrations[0].config.name, 'conversation.input.model.options')
 assert.equal(registrations.some(({ config }) => config.name === 'conversation.input.model'), false)
@@ -182,6 +199,33 @@ snapshot.current = { provider: 'p', model: 'm' }
 assert.equal(renderSelection().value, 'Low', '模型声明的默认档直接选中')
 assert.equal(renderSelection().efforts.length, 2)
 snapshot.groups[0].models.push({ id: 'other', reasoning: { efforts: reasoning.efforts } })
+const switchCount = selectCalls.length
+const target = Object.freeze({ provider: 'p', model: 'other' })
+selectFailure = { ok: false, error: { code: 'session/writer-held', message: 'busy' } }
+assert.equal(await directory.select(target), selectFailure, '失败结果交还官方入口，不重试')
+assert.equal(selectCalls.length, switchCount + 1)
+assert.equal(snapshot.current.model, 'm')
+selectFailure = undefined
+await directory.select(target)
+assert.equal(selectCalls.length, switchCount + 2, '切换模型和推理等级只提交一次')
+assert.deepEqual({ ...selectCalls.at(-1) }, { ...target, reasoningEffort: 'high' })
+snapshot.current = selectCalls.at(-1)
+assert.equal(renderSelection().value, 'High')
+await directory.select({ provider: 'p', model: 'm', reasoningEffort: 'low' })
+assert.equal(selectCalls.at(-1).reasoningEffort, 'high', '/model 自带的模型默认值也应被替换')
+await directory.select({ provider: 'p', model: 'other', reasoningEffort: 'low' })
+assert.equal(selectCalls.at(-1).reasoningEffort, 'low', '同一模型的手动调档不受影响')
+snapshot.groups.push({ id: 'q', models: [
+  { id: 'other', reasoning }, { id: 'limited', reasoning: { efforts: [{ id: 'low' }] } }, { id: 'plain' }
+] })
+await directory.select({ provider: 'q', model: 'other' })
+assert.equal(selectCalls.at(-1).reasoningEffort, 'high', '跨提供方同名模型仍是切换')
+for (const model of ['limited', 'plain', 'missing']) {
+  const request = { provider: 'q', model }
+  await directory.select(request)
+  assert.equal(selectCalls.at(-1), request, '未提供 high 时保留原请求')
+}
+// 恢复历史会话或手动选回默认档时，不得靠渲染再次改成 High。
 snapshot.current = { provider: 'p', model: 'other' }
 const automatic = renderSelection()
 assert.equal(automatic.value, 'Default', '切换模型后不能猜测中间档')
@@ -247,4 +291,12 @@ assert.equal(registrations[0].component({
   tModel
 }), null, '只有一档时留给官方的推理等级入口')
 
-console.log('客户端插槽接线断言通过：根菜单内嵌滑杆、隐藏官方入口、提交成功与失败路径均可用')
+sessionSource.resolve(binding)
+assert.equal(sessionDisposers.length, 1, '同一会话不重复包装')
+sessionDisposers.pop()()
+assert.equal(directory.select, originalSelect, '会话释放时还原选择方法')
+sessionSource.resolve(binding)
+assert.notEqual(directory.select, originalSelect)
+for (const dispose of pluginDisposers) await dispose()
+assert.equal(directory.select, originalSelect, '插件卸载时还原选择方法')
+console.log('客户端测试通过：切换模型优先 High，保留手动调档、恢复默认、失败反馈和卸载清理')

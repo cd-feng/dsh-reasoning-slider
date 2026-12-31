@@ -21,8 +21,7 @@ window.__ModuleLoader__.load({
 		const INLINE_ATTR = "data-reasoning-slider-inline";
 		const HIDDEN_ATTR = "data-reasoning-slider-row-hidden";
 
-		function modelFor(state) {
-			const current = state.current;
+		function modelFor(state, current = state.current) {
 			if (current === null) return undefined;
 			for (const group of state.groups ?? []) {
 				if (group.id !== current.provider) continue;
@@ -374,9 +373,33 @@ window.__ModuleLoader__.load({
 			};
 		}
 
-		// 只列 apply() 真正读到的服务。slots/locale 是扩展与文案的硬依赖；
-		// modelDirectories 由 ui-model-selection 提供，模型目录与提交语义都由它统一拥有。
-		const inject = ["slots", "locale", "modelDirectories"];
+		// 模型列表打开时根菜单滑杆已经卸载。两个官方入口共用当前会话的目录，
+		// 在原请求中补档位，避免先提交 Default、再异步覆盖用户刚做的选择。
+		function installSwitchDefault(directory) {
+			const original = directory.select;
+			const own = Object.hasOwn(directory, "select");
+			const select = (selection) => {
+				const state = directory.store.getSnapshot();
+				const previous = state.current;
+				if (previous?.provider !== selection.provider || previous?.model !== selection.model) {
+					const reasoning = modelFor(state, selection)?.model.reasoning;
+					// /model 会主动带上目录默认值，输入框的模型菜单则省略该字段。
+					const implicit = selection.reasoningEffort === undefined || selection.reasoningEffort === reasoning?.defaultEffort;
+					if (implicit && reasoning?.efforts?.some((level) => level.id === "high")) {
+						return original.call(directory, { ...selection, reasoningEffort: "high" });
+					}
+				}
+				return original.call(directory, selection);
+			};
+			directory.select = select;
+			return () => {
+				if (directory.select !== select) return;
+				if (own) directory.select = original;
+				else delete directory.select;
+			};
+		}
+
+		const inject = ["slots", "locale", "modelDirectories", "uiSession"];
 
 		function apply(ctx) {
 			ctx.effect(() => ctx.locale.register(NS, { zh, en }), "dsh-reasoning-slider: dictionaries");
@@ -384,8 +407,24 @@ window.__ModuleLoader__.load({
 			const t = ctx.locale.bind(NS);
 			const tModel = ctx.locale.bind(MODEL_NS);
 
-			ctx.inject(["slots", "modelDirectories"], (scope) => {
+			ctx.inject(["slots", "modelDirectories", "uiSession"], (scope) => {
 				const models = scope.modelDirectories;
+				const releases = new Map();
+				scope.effect(() => () => Promise.all(Array.from(releases.values(), (release) => release())), "reasoning-slider: sessions");
+				scope.uiSession.provide({
+					resolve(binding) {
+						if (releases.has(binding)) return {};
+						const release = binding.ctx.effect(() => {
+							const restore = installSwitchDefault(models.directoryFor(binding.sessionId));
+							return () => {
+								releases.delete(binding);
+								restore();
+							};
+						}, "reasoning-slider: switch default");
+						releases.set(binding, release);
+						return {};
+					}
+				});
 				const injected = (sessionId) => {
 					const directory = models.directoryFor(sessionId);
 					return {
